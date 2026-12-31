@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build & Desktop Release Outputs
+dist/
+release/
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
