@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, History, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Download, History, RefreshCw, Trash2, Upload, ZoomIn, ZoomOut } from 'lucide-react';
 import { CertificateBackPreview } from './components/CertificateBackPreview';
 import { CertificatePreview } from './components/CertificatePreview';
 import { DailyDashboardBar } from './components/DailyDashboardBar';
@@ -28,6 +28,7 @@ export function App() {
   const [manualCertOverride, setManualCertOverride] = useState(false);
 
   const [isExporting, setIsExporting] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(1);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [recentReports, setRecentReports] = useState<StoredReport[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -876,6 +877,36 @@ export function App() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                <button
+                  type="button"
+                  title="Zoom out"
+                  onClick={() =>
+                    setPreviewZoom((z) => Math.max(0.6, Number((z - 0.1).toFixed(1))))
+                  }
+                  className="px-2 py-1.5 text-slate-600 hover:bg-slate-100"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="Reset zoom to 100%"
+                  onClick={() => setPreviewZoom(1)}
+                  className="border-x border-slate-200 px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  {Math.round(previewZoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  title="Zoom in"
+                  onClick={() =>
+                    setPreviewZoom((z) => Math.min(1.5, Number((z + 0.1).toFixed(1))))
+                  }
+                  className="px-2 py-1.5 text-slate-600 hover:bg-slate-100"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setHistoryOpen(true)}
@@ -896,7 +927,10 @@ export function App() {
             </div>
           </div>
 
-          <div className="space-y-6">
+          <div
+            className="space-y-6 transition-transform duration-150"
+            style={{ transform: `scale(${previewZoom})`, transformOrigin: 'top center' }}
+          >
             <div>
               <div className="mb-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Side 1 &mdash; Certificate Front
