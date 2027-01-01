@@ -9,8 +9,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "start": "node server/server.mjs",
+    "server": "node server/server.mjs",
     "electron:start": "npm run build && electron .",
     "electron:build": "npm run build && electron-builder"
+  },
+  "engines": {
+    "node": ">=22.5.0"
   },
   "build": {
     "appId": "com.gemreport.studio",

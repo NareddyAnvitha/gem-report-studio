@@ -6,12 +6,11 @@ import { DailyDashboardBar } from './components/DailyDashboardBar';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { TypographyControls } from './components/TypographyControls';
 import {
-  getNextSequencesForDate,
-  getRecentReports,
-  getTodayCounts,
-  loadBrandingSettings,
+  fetchSyncState,
+  getDefaultServerUrl,
+  reserveAndSaveReport,
   saveBrandingSettings,
-  saveReportRecord,
+  setServerUrl,
   StoredReport,
 } from './db/reportDb';
 import { CATEGORY_META, DailyCounts, ReportCategory, ReportDraft } from './types/report';
@@ -34,6 +33,8 @@ export function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [recentReports, setRecentReports] = useState<StoredReport[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [syncMode, setSyncMode] = useState<'shared' | 'local'>('local');
+  const [serverUrlInput, setServerUrlInput] = useState<string>(() => getDefaultServerUrl());
 
   const [counts, setCounts] = useState<DailyCounts>({
     total: 0,
@@ -104,63 +105,67 @@ export function App() {
     },
   });
 
-  // Load persisted counts, sequence numbers, branding, and history on startup
+  // Load persisted counts, sequence numbers, branding, and history on startup + poll every 5s
   useEffect(() => {
     let active = true;
-    async function hydrateFromDb() {
-      try {
-        const [savedCounts, nextSeqs, savedBranding, history] = await Promise.all([
-          getTodayCounts(INITIAL_DATE),
-          getNextSequencesForDate(INITIAL_DATE),
-          loadBrandingSettings(),
-          getRecentReports(50),
-        ]);
 
+    async function syncFromStore(isInitial: boolean) {
+      try {
+        const state = await fetchSyncState(INITIAL_DATE, serverUrlInput);
         if (!active) return;
 
-        setCounts(savedCounts);
-        setSequenceByCategory(nextSeqs);
-        setRecentReports(history);
+        setSyncMode(state.mode);
+        setCounts(state.counts);
+        setSequenceByCategory(state.nextSequences);
+        setRecentReports(state.recentReports);
 
         setDraft((prev) => ({
           ...prev,
-          certificationNumber: formatCertNumber(prev.category, nextSeqs[prev.category]),
-          ...(savedBranding
+          ...(!manualCertOverride
+            ? { certificationNumber: formatCertNumber(prev.category, state.nextSequences[prev.category]) }
+            : {}),
+          ...(isInitial && state.branding
             ? {
-                labName: savedBranding.labName,
-                labEstd: savedBranding.labEstd,
-                labPhone: savedBranding.labPhone,
-                footerLine1: savedBranding.footerLine1,
-                footerLine2: savedBranding.footerLine2,
-                hologramUrl: savedBranding.hologramUrl ?? null,
-                headerStyle: savedBranding.headerStyle,
-                identificationStyle: savedBranding.identificationStyle,
+                labName: state.branding.labName,
+                labEstd: state.branding.labEstd,
+                labPhone: state.branding.labPhone,
+                footerLine1: state.branding.footerLine1,
+                footerLine2: state.branding.footerLine2,
+                hologramUrl: state.branding.hologramUrl ?? null,
+                headerStyle: state.branding.headerStyle,
+                identificationStyle: state.branding.identificationStyle,
               }
             : {}),
         }));
       } catch (err) {
-        console.error('Failed to hydrate from IndexedDB:', err);
+        console.error('Failed to sync state:', err);
       }
     }
-    hydrateFromDb();
+
+    syncFromStore(true);
+    const interval = window.setInterval(() => syncFromStore(false), 5000);
     return () => {
       active = false;
+      window.clearInterval(interval);
     };
-  }, []);
+  }, [serverUrlInput, manualCertOverride]);
 
   // Persist branding & typography preferences whenever they change
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      saveBrandingSettings({
-        labName: draft.labName,
-        labEstd: draft.labEstd,
-        labPhone: draft.labPhone,
-        footerLine1: draft.footerLine1,
-        footerLine2: draft.footerLine2,
-        hologramUrl: draft.hologramUrl,
-        headerStyle: draft.headerStyle,
-        identificationStyle: draft.identificationStyle,
-      }).catch((err) => console.error('Failed to save branding:', err));
+      saveBrandingSettings(
+        {
+          labName: draft.labName,
+          labEstd: draft.labEstd,
+          labPhone: draft.labPhone,
+          footerLine1: draft.footerLine1,
+          footerLine2: draft.footerLine2,
+          hologramUrl: draft.hologramUrl,
+          headerStyle: draft.headerStyle,
+          identificationStyle: draft.identificationStyle,
+        },
+        serverUrlInput,
+      ).catch((err) => console.error('Failed to save branding:', err));
     }, 300);
 
     return () => window.clearTimeout(timer);
@@ -173,6 +178,7 @@ export function App() {
     draft.hologramUrl,
     draft.headerStyle,
     draft.identificationStyle,
+    serverUrlInput,
   ]);
 
   const handleCategoryChange = (category: ReportCategory) => {
@@ -233,28 +239,40 @@ export function App() {
     setIsExporting(true);
     setStatusMessage(null);
     try {
-      await exportCertificateToPdf(frontEl, backEl, draft.certificationNumber);
-      await saveReportRecord(draft);
+      // Atomically reserve unique certificate number from shared server (or local DB)
+      const result = await reserveAndSaveReport(draft, manualCertOverride, serverUrlInput);
+      const assignedCertNo = result.savedCertNumber;
 
-      const [updatedCounts, nextSeqs, history] = await Promise.all([
-        getTodayCounts(INITIAL_DATE),
-        getNextSequencesForDate(INITIAL_DATE),
-        getRecentReports(50),
-      ]);
-
-      setCounts(updatedCounts);
-      setSequenceByCategory(nextSeqs);
-      setRecentReports(history);
-
-      const savedCertNo = draft.certificationNumber;
+      // Update preview with the exact reserved number before rendering PDF
       setDraft((prev) => ({
         ...prev,
-        certificationNumber: formatCertNumber(prev.category, nextSeqs[prev.category]),
+        certificationNumber: assignedCertNo,
       }));
-      setStatusMessage(`Saved ${savedCertNo}.pdf`);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+
+      await exportCertificateToPdf(frontEl, backEl, assignedCertNo);
+
+      setSyncMode(result.mode);
+      setCounts(result.counts);
+      setSequenceByCategory(result.nextSequences);
+      setRecentReports(result.recentReports);
+
+      setManualCertOverride(false);
+      setDraft((prev) => ({
+        ...prev,
+        certificationNumber: formatCertNumber(
+          prev.category,
+          result.nextSequences[prev.category],
+        ),
+      }));
+      setStatusMessage(`Saved ${assignedCertNo}.pdf`);
     } catch (err) {
       console.error('PDF export failed:', err);
-      setStatusMessage('PDF export failed. You can also use Print -> Save as PDF.');
+      setStatusMessage(
+        err instanceof Error ? err.message : 'PDF export failed. Please try again.',
+      );
     } finally {
       setIsExporting(false);
     }
@@ -924,6 +942,37 @@ export function App() {
                     </div>
                   </div>
                 )}
+              </div>
+              {/* Shared Multi-User Server URL */}
+              <div className="border-t border-slate-200 pt-2.5">
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Shared Server URL (for Multi-User Sync)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={serverUrlInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setServerUrlInput(val);
+                      setServerUrl(val);
+                    }}
+                    placeholder="http://localhost:3001"
+                    className="font-cert-mono w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Status:{' '}
+                  <span
+                    className={
+                      syncMode === 'shared' ? 'font-medium text-emerald-700' : 'text-amber-700'
+                    }
+                  >
+                    {syncMode === 'shared'
+                      ? 'Connected (Atomic numbering & live sync active)'
+                      : 'Server offline (Using local browser storage)'}
+                  </span>
+                </p>
               </div>
             </div>
           </details>
