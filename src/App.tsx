@@ -19,12 +19,10 @@ import { exportCertificateToPdf } from './utils/pdfExport';
 
 const INITIAL_DATE = getTodayDisplayDate();
 
-type ImageSlot = 'specimen' | 'cutting1' | 'cutting2' | 'hologram';
+type ImageSlot = 'specimen' | 'hologram';
 
 export function App() {
   const specimenInputRef = useRef<HTMLInputElement | null>(null);
-  const cutting1InputRef = useRef<HTMLInputElement | null>(null);
-  const cutting2InputRef = useRef<HTMLInputElement | null>(null);
   const hologramInputRef = useRef<HTMLInputElement | null>(null);
 
   const [manualCertOverride, setManualCertOverride] = useState(false);
@@ -203,13 +201,7 @@ export function App() {
         if (slot === 'specimen') {
           return { ...prev, imageUrl: dataUrl, imageName: file.name };
         }
-        if (slot === 'cutting1') {
-          return { ...prev, cuttingImage1Url: dataUrl, cuttingImage1Name: file.name };
-        }
-        if (slot === 'hologram') {
-          return { ...prev, hologramUrl: dataUrl };
-        }
-        return { ...prev, cuttingImage2Url: dataUrl, cuttingImage2Name: file.name };
+        return { ...prev, hologramUrl: dataUrl };
       });
     };
     reader.readAsDataURL(file);
@@ -219,15 +211,9 @@ export function App() {
     if (slot === 'specimen') {
       if (specimenInputRef.current) specimenInputRef.current.value = '';
       setDraft((prev) => ({ ...prev, imageUrl: null, imageName: null }));
-    } else if (slot === 'cutting1') {
-      if (cutting1InputRef.current) cutting1InputRef.current.value = '';
-      setDraft((prev) => ({ ...prev, cuttingImage1Url: null, cuttingImage1Name: null }));
-    } else if (slot === 'hologram') {
+    } else {
       if (hologramInputRef.current) hologramInputRef.current.value = '';
       setDraft((prev) => ({ ...prev, hologramUrl: null }));
-    } else {
-      if (cutting2InputRef.current) cutting2InputRef.current.value = '';
-      setDraft((prev) => ({ ...prev, cuttingImage2Url: null, cuttingImage2Name: null }));
     }
   };
 
@@ -376,108 +362,6 @@ export function App() {
                     <Trash2 className="h-3.5 w-3.5" />
                     Remove
                   </button>
-                </div>
-              </div>
-            )}
-
-            {/* Diamond Cutting Diagrams Upload (2 slots) */}
-            {isDiamond && (
-              <div className="mt-3 space-y-2">
-                <label className="block text-xs font-medium text-slate-700">
-                  Cutting Diagrams (Upload 2 images)
-                </label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <input
-                      ref={cutting1InputRef}
-                      type="file"
-                      accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                      className="hidden"
-                      onChange={(e) => handleImageSelect('cutting1', e.target.files?.[0])}
-                    />
-                    {!draft.cuttingImage1Url ? (
-                      <button
-                        type="button"
-                        onClick={() => cutting1InputRef.current?.click()}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        Cutting Image 1
-                      </button>
-                    ) : (
-                      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-1.5">
-                        <img
-                          src={draft.cuttingImage1Url}
-                          alt="Cutting 1"
-                          className="h-9 w-9 rounded bg-white object-contain"
-                        />
-                        <div className="flex gap-1">
-                          <button
-                            type="button"
-                            onClick={() => cutting1InputRef.current?.click()}
-                            title="Replace Cutting 1"
-                            className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage('cutting1')}
-                            title="Remove Cutting 1"
-                            className="rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <input
-                      ref={cutting2InputRef}
-                      type="file"
-                      accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                      className="hidden"
-                      onChange={(e) => handleImageSelect('cutting2', e.target.files?.[0])}
-                    />
-                    {!draft.cuttingImage2Url ? (
-                      <button
-                        type="button"
-                        onClick={() => cutting2InputRef.current?.click()}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        Cutting Image 2
-                      </button>
-                    ) : (
-                      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-1.5">
-                        <img
-                          src={draft.cuttingImage2Url}
-                          alt="Cutting 2"
-                          className="h-9 w-9 rounded bg-white object-contain"
-                        />
-                        <div className="flex gap-1">
-                          <button
-                            type="button"
-                            onClick={() => cutting2InputRef.current?.click()}
-                            title="Replace Cutting 2"
-                            className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage('cutting2')}
-                            title="Remove Cutting 2"
-                            className="rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 </div>
               </div>
             )}

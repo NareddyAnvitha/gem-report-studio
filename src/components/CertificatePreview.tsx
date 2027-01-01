@@ -1,4 +1,5 @@
 import { ImageIcon, ShieldCheck } from 'lucide-react';
+import diamondCuttingsImg from '../assets/diamond-cuttings.jpg';
 import { CATEGORY_META, ReportDraft, TextStyle } from '../types/report';
 
 interface CertificatePreviewProps {
@@ -34,21 +35,6 @@ function ImageBox({
         <div className="flex flex-col items-center gap-1 px-2 text-center text-slate-400">
           <ImageIcon className="h-6 w-6 stroke-[1.5]" />
           <span className="text-[10px]">{label}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CuttingBox({ imageUrl, label }: { imageUrl: string | null; label: string }) {
-  return (
-    <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50">
-      {imageUrl ? (
-        <img src={imageUrl} alt={label} className="h-full w-full object-contain p-1" />
-      ) : (
-        <div className="flex flex-col items-center px-1 text-center text-slate-400">
-          <ImageIcon className="h-4 w-4 stroke-[1.5]" />
-          <span className="mt-0.5 text-[9px] leading-tight">{label}</span>
         </div>
       )}
     </div>
@@ -270,10 +256,13 @@ export function CertificatePreview({ draft }: CertificatePreviewProps) {
                   </div>
                 </div>
 
-                {/* Middle-right: Two cutting diagrams side by side */}
-                <div className="grid grid-cols-2 gap-2 px-1">
-                  <CuttingBox imageUrl={draft.cuttingImage1Url} label="Cutting 1" />
-                  <CuttingBox imageUrl={draft.cuttingImage2Url} label="Cutting 2" />
+                {/* Middle-right: Built-in Diamond Cutting Diagrams */}
+                <div className="flex items-center justify-center px-1">
+                  <img
+                    src={diamondCuttingsImg}
+                    alt="Diamond crown and pavilion cutting diagrams"
+                    className="w-full max-w-[230px] object-contain"
+                  />
                 </div>
 
                 {/* Below cuttings: Comments (left) & Hologram (right) */}
