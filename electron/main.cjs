@@ -15,23 +15,6 @@ function createWindow() {
     },
   });
 
-  // Enable Ctrl + Plus / Minus / 0 zoom shortcuts even with hidden menu bar
-  mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (!(input.control || input.meta) || input.type !== 'keyDown') return;
-
-    const current = mainWindow.webContents.getZoomFactor();
-    if (input.key === '=' || input.key === '+') {
-      event.preventDefault();
-      mainWindow.webContents.setZoomFactor(Math.min(2.0, Number((current + 0.1).toFixed(2))));
-    } else if (input.key === '-') {
-      event.preventDefault();
-      mainWindow.webContents.setZoomFactor(Math.max(0.5, Number((current - 0.1).toFixed(2))));
-    } else if (input.key === '0') {
-      event.preventDefault();
-      mainWindow.webContents.setZoomFactor(1.0);
-    }
-  });
-
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (devServerUrl) {
     mainWindow.loadURL(devServerUrl);
